@@ -173,13 +173,13 @@ Known game identifiers:
 | `TM2020` | TrackMania 2020 |
 | `VSK5` | VirtualSkipper 5 |
 
-A game identifier may be followed by `.vN` to indicate the minimum chunk version in that game:
+A game identifier may be followed by `.vN` to indicate the maximum chunk version in that game:
 
 ```
 0x003 (header, struct: SHeaderCommon) [TM10.v0, TMPU.v1, TMF.v5, MP3.v11, TM2020.v11] // common
 ```
 
-This means: chunk `0x003` exists in all listed games; in `TM10` it starts at version 0, in `TMPU` at version 1, etc.
+This means: chunk `0x003` exists in all listed games; in `TM10` it ends at version 0, in `TMPU` at version 1, etc.
 
 ---
 
