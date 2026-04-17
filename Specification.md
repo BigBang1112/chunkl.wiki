@@ -1,6 +1,6 @@
 # ChunkL Language Specification
 
-ChunkL (`.chunkl`) is a domain-specific language used in GBX.NET to describe the binary serialization structure of GBX (GameBox) classes and their chunks. Each `.chunkl` file corresponds to one engine class and declares how its chunks and archive types are read from or written to a GBX binary stream.
+ChunkL (`.chunkl`) is a domain-specific language used in GBX.NET to describe the binary serialization structure of Gbx (GameBox) classes and their chunks. Each `.chunkl` file corresponds to one engine class and declares how its chunks and archive types are read from or written to a Gbx binary stream.
 
 ---
 
@@ -12,7 +12,7 @@ ChunkL (`.chunkl`) is a domain-specific language used in GBX.NET to describe the
 4. [Chunk Attributes](#4-chunk-attributes)
 5. [Game Version Qualifiers](#5-game-version-qualifiers)
 6. [Field Declarations](#6-field-declarations)
-7. [Type System](#7-type-system)
+7. [Casted Fields](#7-casted-fields)
 8. [Nullable and Array Types](#8-nullable-and-array-types)
 9. [Version Blocks](#9-version-blocks)
 10. [Control Flow](#10-control-flow)
@@ -39,7 +39,7 @@ A `.chunkl` file consists of, in order:
 There is no required ordering constraint between archive and enum declarations, but they typically appear after all chunk declarations.
 
 ```
-ClassName 0xCLASSID000 [// optional doc comment]
+ClassName 0xCLASSID000 // optional class comment
 - inherits: ParentClassName
 - abstract
 
@@ -230,7 +230,7 @@ The following are special keywords that generate control flow rather than a data
 | `assert` | Assert a condition is true; raise an exception otherwise. See [Control Flow](#10-control-flow). |
 | `loop` | Repeat a field block a number of times. See [Control Flow](#10-control-flow). |
 
-All of these also support attribute lists, comments, etc.
+Most of these support attribute lists and trailing comments. Exceptions: `if`, `loop`, and `switch` do not support attribute lists.
 
 ---
 
@@ -385,7 +385,7 @@ Terminates reading/writing of the current chunk or archive early:
   vec3[]
 ```
 
-It can support attribute lists.
+`return` supports attribute lists.
 
 ### `throw`
 
@@ -437,7 +437,7 @@ block (flag, key: value, ...) // comment
   field...
 ```
 
-The meaning of the attributes is defined by the block's implementation — they describe the kind of blocking logic to apply (e.g., a named scope, a custom read/write strategy, metadata for code generation). No attribute list is valid.
+The meaning of the attributes is defined by the block's implementation — they describe the kind of blocking logic to apply (e.g., a named scope, a custom read/write strategy, metadata for code generation). An empty attribute list is also valid.
 
 Example:
 ```
@@ -448,6 +448,10 @@ block (name: Collision)
 block (name: Visual, optional)
   CPlugBitmap Texture
   vec4 Color
+
+block
+  int TestField
+  float TestField2
 ```
 
 ### `loop` Statement
@@ -519,7 +523,7 @@ switch Version
 Enums are declared at the file root level (no indentation):
 
 ```
-enum EnumName [// optional comment]
+enum EnumName // optional comment
   ValueName1
   ValueName2
   ValueName3 = 18   // explicit integer value
@@ -796,7 +800,7 @@ CGameCtnMediaClip 0x03079000
   bool StopWhenRespawn
   string
   float
-  int LocalPlayerClipEntIndex // = -1
+  int LocalPlayerClipEntIndex = -1
 
 0x00E (skippable) [TM2020]
   version
