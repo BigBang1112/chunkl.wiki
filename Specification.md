@@ -367,12 +367,12 @@ Version conditions nest: each block is active when **all** enclosing version con
 Conditional execution of a field block, with optional `else if` and `else` branches:
 
 ```
-if condition
-  field...
-else if condition
-  field...
-else
-  field...
+  if condition
+    field...
+  else if condition
+    field...
+  else
+    field...
 ```
 
 - The condition is a free-form expression spanning from `if`/`else if` to the end of the line (or to a trailing comment).
@@ -382,28 +382,28 @@ else
 
 Examples:
 ```
-if HasBadges
-  SBadge Badge
+  if HasBadges
+    SBadge Badge
 
-if !IsUsingGameMaterial
-  id Link
+  if !IsUsingGameMaterial
+    id Link
 
-if (Flags & (1 << 15)) != 0
-  id Author
-  CGameCtnBlockSkin Skin
+  if (Flags & (1 << 15)) != 0
+    id Author
+    CGameCtnBlockSkin Skin
 
-if ItemType != EItemType::Ornament
-  int SlotCost
-else if ItemType == EItemType::Character
-  bool IsPlayable
-else
-  int UnknownData
+  if ItemType != EItemType::Ornament
+    int SlotCost
+  else if ItemType == EItemType::Character
+    bool IsPlayable
+  else
+    int UnknownData
 
-if MaterialName == null || MaterialName == ""
-  CPlugMaterialUserInst MaterialUserInst
+  if MaterialName == null || MaterialName == ""
+    CPlugMaterialUserInst MaterialUserInst
 
-if Version >= 1
-  int AuthorVersion
+  if Version >= 1
+    int AuthorVersion
 ```
 
 ### `return`
@@ -424,8 +424,8 @@ Terminates reading/writing of the current chunk or archive early:
 Marks an incomplete, unsupported, or deliberately unimplemented section. Encountering `throw` during parsing raises an exception with an optional message:
 
 ```
-throw
-throw (type: NotSupportedException)
+  throw
+  throw (type: NotSupportedException)
 ```
 
 `throw` supports attribute lists.
@@ -435,8 +435,8 @@ throw (type: NotSupportedException)
 Skips a number of bytes in the binary stream without reading them into a named field. The byte count is a free-form expression:
 
 ```
-skip N
-skip CountField // comment
+  skip N
+  skip CountField // comment
 ```
 
 `skip` supports attribute lists.
@@ -446,17 +446,17 @@ skip CountField // comment
 Asserts that a condition holds during parsing. If the condition is false, an exception is raised:
 
 ```
-assert condition
-assert condition (type: InvalidDataException)
+  assert condition
+  assert condition (type: InvalidDataException)
 ```
 
 The condition is a free-form expression, identical in form to an `if` condition. `assert` supports attribute lists.
 
 Examples:
 ```
-assert Version <= 5
-assert Signature == 0xDEADBEEF
-assert Count >= 0 (type: CorruptedDataException)
+  assert Version <= 5
+  assert Signature == 0xDEADBEEF
+  assert Count >= 0 (type: CorruptedDataException)
 ```
 
 ### `block` Statement
@@ -464,26 +464,26 @@ assert Count >= 0 (type: CorruptedDataException)
 Groups a set of fields under a customizable logic block. Unlike `if`, a `block` takes an attribute list rather than a condition:
 
 ```
-block (flag, key: value, ...) // comment
-  field...
-  field...
+  block (flag, key: value, ...) // comment
+    field...
+    field...
 ```
 
 The meaning of the attributes is defined by the block's implementation — they describe the kind of blocking logic to apply (e.g., a named scope, a custom read/write strategy, metadata for code generation). An empty attribute list is also valid.
 
 Example:
 ```
-block (name: Collision)
-  vec3 Position
-  float Radius
+  block (name: Collision)
+    vec3 Position
+    float Radius
 
-block (name: Visual, optional)
-  CPlugBitmap Texture
-  vec4 Color
+  block (name: Visual, optional)
+    CPlugBitmap Texture
+    vec4 Color
 
-block
-  int TestField
-  float TestField2
+  block
+    int TestField
+    float TestField2
 ```
 
 ### `loop` Statement
@@ -491,23 +491,23 @@ block
 Repeats a field block a fixed number of times. The count is either a literal integer or the name of a previously-read integer field:
 
 ```
-loop N // comment
-  field...
-  field...
+  loop N // comment
+    field...
+    field...
 ```
 
 `loop` does not support attribute lists.
 
 Examples:
 ```
-loop 4
-  float Value
+  loop 4
+    float Value
 
-int Count
-loop Count
-  string Name
-  int Flags
-  bool IsEnabled
+  int Count
+  loop Count
+    string Name
+    int Flags
+    bool IsEnabled
 ```
 
 ### `switch` Statement
@@ -515,13 +515,13 @@ loop Count
 Dispatches to one of several field blocks based on the value of an expression:
 
 ```
-switch expression // comment
-  case value
-    field...
-  case value
-    field...
-  default
-    field...
+  switch expression // comment
+    case value
+      field...
+    case value
+      field...
+    default
+      field...
 ```
 
 - The `switch` expression is a free-form expression, identical in form to an `if` condition.
@@ -532,20 +532,20 @@ switch expression // comment
 
 Examples:
 ```
-switch ItemType
-  case EItemType::Ornament
-    int SlotCost
-  case EItemType::Character
-    bool IsPlayable
-  default
-    int UnknownData
+  switch ItemType
+    case EItemType::Ornament
+      int SlotCost
+    case EItemType::Character
+      bool IsPlayable
+    default
+      int UnknownData
 
-switch Version
-  case 0
-    string LegacyName
-  case 1
-    id Name
-    int Flags
+  switch Version
+    case 0
+      string LegacyName
+    case 1
+      id Name
+      int Flags
 ```
 
 ---
