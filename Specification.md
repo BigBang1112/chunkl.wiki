@@ -17,10 +17,11 @@ ChunkL (`.chunkl`) is a domain-specific language used in GBX.NET to describe the
 9. [Version Blocks](#9-version-blocks)
 10. [Control Flow](#10-control-flow)
 11. [Enum Declarations](#11-enum-declarations)
-12. [Archive Declarations](#12-archive-declarations)
-13. [Assignment and Default Values](#13-assignment-and-default-values)
-14. [Comments](#14-comments)
-15. [Full File Example](#15-full-file-example)
+12. [Flags Declarations](#12-flags-declarations)
+13. [Archive Declarations](#13-archive-declarations)
+14. [Assignment and Default Values](#14-assignment-and-default-values)
+15. [Comments](#15-comments)
+16. [Full File Example](#16-full-file-example)
 
 ---
 
@@ -33,6 +34,7 @@ A `.chunkl` file consists of, in order:
 3. One or more **chunk declarations** (lines starting with `0x`)
 4. Optional **archive declarations** (lines starting with `archive `)
 5. Optional **enum declarations** (lines starting with `enum `)
+6. Optional **flags declarations** (lines starting with `flags `)
 
 There is no required ordering constraint between archive and enum declarations, but they typically appear after all chunk declarations.
 
@@ -42,14 +44,18 @@ ClassName 0xCLASSID000 [// optional doc comment]
 - abstract
 
 0xAAA [game_list] // chunk description
- field declarations...
+  field declarations...
 
 archive ArchiveName
- field declarations...
+  field declarations...
 
 enum EnumName
- Value1
- Value2
+  Value1
+  Value2
+
+flags FlagsName
+  MemberA[0]
+  MemberB[1..3]
 ```
 
 ---
@@ -72,16 +78,29 @@ CGameCtnGhost 0x03092000 // A ghost.
 CGameCtnBlock 0x03057000 // Block placed on a map.
 ```
 
-### Class Modifiers
+### Class Attributes
 
-Immediately after the class header, one or more lines starting with `- ` may appear:
+Immediately after the class header, one or more lines starting with `- ` may appear. Each attribute follows the general form:
 
-| Modifier | Meaning |
-|---|---|
-| `- inherits: ParentClass` | This class extends `ParentClass`. Inherits all of its chunks. |
-| `- abstract` | This class is abstract and cannot be directly instantiated. |
+```
+- attributeName: attributeValue
+```
 
-Examples:
+Boolean (flag) attributes with no value use the shorter form:
+
+```
+- attributeName
+```
+
+Both attributeName and attributeValue can contain spaces.
+
+#### Examples
+
+| Attribute | Value | Meaning |
+|---|---|---|
+| `inherits` | `ParentClass` | This class extends `ParentClass`. Inherits all of its chunks. |
+| `abstract` | *(none)* | This class is abstract and cannot be directly instantiated. |
+
 ```
 CGameCtnGhost 0x03092000
 - inherits: CGameGhost
@@ -98,8 +117,8 @@ Each chunk is declared by a **chunk header line** at the root indentation level 
 
 ```
 0xAAA [game_list] // description
- field...
- field...
+  field...
+  field...
 ```
 
 The chunk offset `0xAAA` is a 3-digit hex number. It forms the full chunk ID when combined with the class ID: e.g., for class `0x03043000`, chunk `0x01F` has full ID `0x0304301F`.
@@ -118,25 +137,34 @@ An empty chunk body (no fields) is valid and means the chunk has no serializable
 
 ## 4. Chunk Attributes
 
-Chunk attributes appear in parentheses immediately after the chunk offset, before the game version list:
+Chunk attributes appear in parentheses immediately after the chunk offset, before the version list:
 
 ```
-0xHHH (attribute1, attribute2) [game_list] // comment
+0xHHH (flag, key: value, ...) [version_list] // comment
 ```
 
-### Available Attributes
+Each attribute is either a **flag** (name only) or a **key–value pair** (`name: value`). Multiple attributes are comma-separated and may be freely combined.
+
+Both key and value can contain spaces.
+
+#### Examples
+
+Flag Attributes:
 
 | Attribute | Meaning |
 |---|---|
 | `skippable` | The chunk can be skipped by the reader (has a leading size field in the binary). |
 | `ignore` | The chunk is intentionally skipped/ignored entirely. |
 | `header` | The chunk is part of the GBX header (not the body). |
-| `header, struct: StructName` | Header chunk with a named struct for code generation. |
-| `base: 0xHHH` | This chunk inherits all fields from the referenced chunk and adds more. The keyword `base` in the body calls the parent. |
-| `skippable, base: 0xHHH` | Combined skippable + inheritance. |
 | `demonstration` | Documents a known but usually unused code path; not generated into production code. |
 
-Examples:
+Key–Value Attributes:
+
+| Attribute | Value | Meaning |
+|---|---|---|
+| `struct` | `StructName` | Names a struct for code generation (used with `header`). |
+| `base` | `0xHHH` | This chunk inherits all fields from the referenced chunk and adds more. The keyword `base` in the body calls the parent. |
+
 ```
 0x029 (skippable) [TMF, MP3, TMT, MP4, TM2020] // password
 0x038 (skippable, ignore) [MP3, TMT, MP4, TM2020]
@@ -147,63 +175,43 @@ Examples:
 
 ---
 
-## 5. Game Version Qualifiers
+## 5. Version Qualifiers
 
-A game version list, enclosed in square brackets `[...]`, specifies which game versions contain this chunk (or which versions it was observed in). It appears after attributes and before the inline comment.
+A version list, enclosed in square brackets `[...]`, specifies which version contexts contain this chunk. It appears after attributes and before the inline comment.
 
 ```
-0xHHH [TM10, TMPU, TMS, TMO, TMSX, TMNESWC, TMU, TMF, MP3, TMT, MP4, TM2020]
+0xHHH [VersionA, VersionB, VersionC]
 ```
 
-Known game identifiers:
+Each entry is a free-form identifier — typically a short label representing a software version, game title, platform, or other context in which the chunk is known to appear. There is no fixed set of allowed identifiers; any alphanumeric label is valid.
 
-| Identifier | Game |
-|---|---|
-| `TM10` | TrackMania 1.0 |
-| `TMPU` | TrackMania Power Up! |
-| `TMS` | TrackMania Sunrise |
-| `TMO` | TrackMania Original |
-| `TMSX` | TrackMania Sunrise eXtreme |
-| `TMNESWC` | TrackMania Nations / Stadium World Cup |
-| `TMU` | TrackMania United |
-| `TMF` | TrackMania Forever |
-| `MP3` | ManiaPlanet 3 |
-| `TMT` | TrackMania Turbo |
-| `MP4` | ManiaPlanet 4 |
-| `TM2020` | TrackMania 2020 |
-| `VSK5` | VirtualSkipper 5 |
-
-A game identifier may be followed by `.vN` to indicate the maximum chunk version in that game:
+A version identifier may be followed by `.vN` to indicate the maximum chunk version observed in that context:
 
 ```
 0x003 (header, struct: SHeaderCommon) [TM10.v0, TMPU.v1, TMF.v5, MP3.v11, TM2020.v11] // common
 ```
 
-This means: chunk `0x003` exists in all listed games; in `TM10` it ends at version 0, in `TMPU` at version 1, etc.
+This means: chunk `0x003` exists in all listed contexts; in `TM10` the chunk format goes up to version 0, in `TMPU` up to version 1, etc.
 
 ---
 
 ## 6. Field Declarations
 
-Field declarations appear inside a chunk body or archive body, indented by one additional level relative to their container (one space per indentation level).
+Field declarations appear inside a chunk body or archive body, indented by one additional level relative to their container (two spaces per indentation level).
 
 ```
- type FieldName
- type FieldName = default_value
- type FieldName // comment
- type FieldName = default_value // comment
- type // anonymous field (no name)
- type (external)
- type FieldName (external)
- type FieldName (hex)
- type FieldName (version: N)
+  type FieldName
+  type FieldName = default_value
+  type FieldName // comment
+  type FieldName # comment
+  type FieldName = default_value // comment
+  type // anonymous field (no name)
+  type FieldName (flag, key: value, ...)
 ```
 
 - **Named fields** have a name following the type.
 - **Anonymous fields** have no name; their value is read but not exposed.
-- `(external)` — The field is a reference to an external node/file (the value is a file path in the GBX body).
-- `(hex)` — Hint: display the value as hexadecimal.
-- `(version: N)` — Passes a version parameter to the field's reader (used with lists and arrays). `N` may be a constant, a variable, or an arithmetic expression.
+- An optional **(attribute list)** may follow the field name, using the same syntax as class and chunk attributes: flags (`name`) and key–value pairs (`name: value`), comma-separated. Both `name` and `value` can contain spaces.
 
 ### Special Keywords as Field Types
 
@@ -216,94 +224,25 @@ The following are special keywords that generate control flow rather than a data
 | `base` | Call the read/write method of the base chunk (when the chunk has a `base:` attribute). |
 | `return` | Stop processing the current chunk/archive early (early return). |
 | `throw` | Mark an unimplemented or unsupported section. Parsing will throw an exception. |
-| `throw ExceptionType("message")` | Throw a specific exception with a message. |
+| `block` | Group fields under a custom attribute-driven block. See [Control Flow](#10-control-flow). |
+| `switch` | Dispatch to a field block based on a value. See [Control Flow](#10-control-flow). |
+| `skip` | Skip a number of bytes without reading their contents. See [Control Flow](#10-control-flow). |
+| `assert` | Assert a condition is true; raise an exception otherwise. See [Control Flow](#10-control-flow). |
+| `loop` | Repeat a field block a number of times. See [Control Flow](#10-control-flow). |
+
+All of these also support attribute lists, comments, etc.
 
 ---
 
-## 7. Type System
+## 7. Casted Fields
 
-### 7.1 Primitive Numeric Types
+Any type may be annotated with a cast target using angle brackets:
 
-| ChunkL Type | Description | C# Equivalent |
-|---|---|---|
-| `bool` | Boolean (4-byte int, 0 or non-zero) | `bool` |
-| `boolbyte` | Boolean encoded as single byte | `bool` |
-| `booltext` | Boolean encoded as text | `bool` |
-| `byte` / `uint8` | 8-bit unsigned integer | `byte` |
-| `sbyte` / `int8` | 8-bit signed integer | `sbyte` |
-| `short` / `int16` | 16-bit signed integer | `short` |
-| `ushort` / `uint16` | 16-bit unsigned integer | `ushort` |
-| `int` / `int32` | 32-bit signed integer | `int` |
-| `uint` / `uint32` | 32-bit unsigned integer | `uint` |
-| `long` / `int64` | 64-bit signed integer | `long` |
-| `ulong` / `uint64` | 64-bit unsigned integer | `ulong` |
-| `float` | 32-bit IEEE 754 float | `float` |
-| `int128` | 128-bit signed integer | `Int128` |
-| `uint128` | 128-bit unsigned integer | `UInt128` |
-| `uint256` | 256-bit unsigned integer | `UInt256` |
-| `optimizedint` | Compact/optimized integer encoding | `int` |
-| `datauint` | Raw data read as unsigned 32-bit int | `uint` |
-| `dataint` | Raw data read as signed 32-bit int | `int` |
-| `dataulong` | Raw data read as unsigned 64-bit int | `ulong` |
-| `datalong` | Raw data read as signed 64-bit int | `long` |
+```
+type<TargetType> FieldName
+```
 
-### 7.2 String Types
-
-| ChunkL Type | Description | C# Equivalent |
-|---|---|---|
-| `string` | Length-prefixed UTF-8 string | `string` |
-| `id` / `lookbackstring` | Lookback string (reference-counted, deduplicated in stream) | `string` |
-| `ident` / `meta` | Identity — a composite of collection name, class ID, and ID string | `Ident` |
-| `packdesc` / `fileref` | Package/file reference descriptor | `PackDesc` |
-
-### 7.3 Math and Spatial Types
-
-| ChunkL Type | Description | C# Equivalent |
-|---|---|---|
-| `vec2` | 2D float vector (x, y) | `Vec2` |
-| `vec3` | 3D float vector (x, y, z) | `Vec3` |
-| `vec3_6` | Compressed 3D float vector (6 bytes) | `Vec3` |
-| `vec4` | 4D float vector (x, y, z, w) | `Vec4` |
-| `int2` | 2D integer vector | `Int2` |
-| `int3` | 3D integer vector | `Int3` |
-| `int4` | 4D integer vector | `Int4` |
-| `byte3` | 3-byte vector | `Byte3` |
-| `quat` | Quaternion (x, y, z, w) | `Quat` |
-| `iso4` | Isometric 4×3 transformation matrix (position + rotation) | `Iso4` |
-| `mat3` | 3×3 rotation matrix | `Mat3` |
-| `mat4` | 4×4 transformation matrix | `Mat4` |
-| `box` / `boxaligned` | Axis-aligned bounding box (two vec3 corners) | `BoxAligned` |
-| `boxint3` | Integer axis-aligned bounding box | `BoxInt3` |
-| `rect` | Rectangle (four floats) | `Rect` |
-| `transquat` | Translation + quaternion | `TransQuat` |
-
-### 7.4 Time Types
-
-| ChunkL Type | Description | C# Equivalent |
-|---|---|---|
-| `timeint` / `timeint32` | Time stored as a 32-bit integer (milliseconds) | `TimeInt32` |
-| `timefloat` / `timesingle` | Time stored as a 32-bit float (seconds) | `TimeSingle` |
-| `timeofday` | Fraction of a day (float 0–1) | `TimeSpan` |
-
-### 7.5 Date/Timestamp Types
-
-| ChunkL Type | Description | C# Equivalent |
-|---|---|---|
-| `filetime` / `systemtime` | Windows FILETIME (64-bit 100-ns ticks since 1601) | `DateTime` |
-| `unixtime` | Unix epoch timestamp | `DateTimeOffset` |
-
-### 7.6 Raw Data Types
-
-| ChunkL Type | Description |
-|---|---|
-| `data` | Raw byte array with a leading length prefix |
-| `data[N]` | Raw byte array of exactly `N` bytes (fixed size, no length prefix) |
-
-Examples: `data[20]`, `data[32]`, `data[88]`.
-
-### 7.7 Enum-Typed Fields
-
-A numeric type (`byte`, `int`, etc.) may be annotated with an enum name using angle brackets:
+The underlying type is read/written as normal, then the value is cast to `TargetType`. The cast target is most commonly an enum name, but may be any compatible type.
 
 ```
 byte<Direction> Dir
@@ -311,22 +250,10 @@ int<PlayMode> Mode
 int<EItemType> ItemType
 ```
 
-This reads/writes the underlying numeric type and casts to the named enum. The enum must be declared in the same file.
-
-Cross-class enum references use a dotted path:
+Cross-file references use a dotted path:
 
 ```
 byte<CPlugSurface.MaterialId> SurfacePhysicId
-```
-
-### 7.8 Node/Class Reference Types
-
-Any GBX engine class name (`CMwNod`, `CPlugSolid2Model`, `CGameCtnChallenge`, etc.) is a valid type. The value is serialized as a node reference in the GBX body (inline or by reference).
-
-```
-CGameCtnMediaClip ClipIntro
-CMwNod UndocumentedNode
-CPlugBitmap BannerProfileFid (external)
 ```
 
 ---
@@ -347,13 +274,14 @@ CPlugGameSkin? Remapping (external)
 
 ### Array Types
 
-Appending `[]` to a type declares a plain array. Arrays are typically length-prefixed with a 32-bit count field.
+Appending `[]` to a type declares a plain array. `[]` may be stacked for nested arrays:
 
 ```
 float[] Xs
 vec3[] Checkpoints
 int3[] Coords
 transquat[] U03
+int[][] NestedData
 ```
 
 Nullable element arrays: `[]` after `?` on the element type:
@@ -361,43 +289,13 @@ Nullable element arrays: `[]` after `?` on the element type:
 CMwNod?[] NadeoSkinFids (external)
 ```
 
-### List Types
+### Deprecated Fields
 
-`list<T>` is an explicit count-prefixed list type. It generates a `List<T>` in C#:
-
-```
-list<CGameCtnMediaTrack> Tracks
-list<BotPath> BotPaths
-list<vec3> Path
-list<packdesc> SkinPackDescs
-```
-
-A deprecated list (usually replaced by a newer mechanism) is marked with `_deprec`:
+Appending `_deprec` to any type marks the field as deprecated:
 
 ```
-list<CGameCtnBlock*>_deprec Blocks
-list<CGameCtnMediaTrack>_deprec Tracks
-```
-
-A class reference list using pointer syntax (for nodes that are stored as references rather than inlined):
-```
-list<CGameCtnBlock*>_deprec Blocks
-```
-
-### Versioned Arrays
-
-An array or list declaration can receive a `(version: N)` parameter. `N` may be:
-
-- A constant integer: `(version: 1)`
-- A variable: `(version: Version)`
-- An arithmetic expression: `(version: Version + 2)`, `(version: Version - 10)`
-- A field of the enclosing node using dot notation: `(version: n.CustomBulletVersion)`
-
-```
-list<Key> Keys (version: 1)
-list<Key> Keys (version: Version)
-Checkpoint[] Checkpoints (version: 1)
-UvAnim[] UvAnims (version: Version)
+CGameCtnBlock[]_deprec Blocks
+int_deprec DeprecNumber
 ```
 
 ---
@@ -419,20 +317,20 @@ vN=   → if version == N  (present only in this exact version)
 Example:
 ```
 0x002 [TM10.v3, TMF.v11, TM2020.v13] // description
- versionb
- v2-
-  ident MapInfo = empty
-  string MapName = empty
- bool NeedUnlock
- v1+
-  timeint? BronzeTime
-  timeint? SilverTime
-  v4+
-   int Cost
-   v5+
-    bool IsLapRace
-    v6+
-     int<PlayMode> Mode
+  versionb
+  v2-
+    ident MapInfo = empty
+    string MapName = empty
+  bool NeedUnlock
+  v1+
+    timeint? BronzeTime
+    timeint? SilverTime
+    v4+
+      int Cost
+      v5+
+        bool IsLapRace
+        v6+
+          int<PlayMode> Mode
 ```
 
 Version conditions nest: each block is active when **all** enclosing version conditions are satisfied simultaneously.
@@ -443,40 +341,46 @@ Version conditions nest: each block is active when **all** enclosing version con
 
 ### `if` Statement
 
-Conditional execution of a field block:
+Conditional execution of a field block, with optional `else if` and `else` branches:
 
 ```
 if condition
- field...
- field...
+  field...
+else if condition
+  field...
+else
+  field...
 ```
 
-**Condition syntax** supports:
-- Equality: `==`, `!=`
-- Comparison: `>`, `<`, `>=`, `<=`
-- Logical: `&&`, `||`, `!`
-- Bit masking: `(Flags & mask) != 0`, `((Flags >> 26) & 1) == 0`
-- Cast: `(int)EnumVar == 1`
-- Null check: `FieldName == null`, `FieldName != null`
-- Empty string check: `FieldName == ""`, `FieldName == null || FieldName == ""`
-- Enum value: `EnumType::Value` (e.g., `EItemType::Ornament`)
-- Boolean field: `if HasBadges`, `if !IsUsingGameMaterial`
+- The condition is a free-form expression spanning from `if`/`else if` to the end of the line (or to a trailing comment).
+- `else if` and `else` must immediately follow the last field of the preceding branch (at the same indentation level as `if`).
+- Any number of `else if` branches may appear; `else` is optional.
+- `if` does not support attribute lists.
 
 Examples:
 ```
 if HasBadges
- SBadge Badge
+  SBadge Badge
+
 if !IsUsingGameMaterial
- id Link
+  id Link
+
 if (Flags & (1 << 15)) != 0
- id Author
- CGameCtnBlockSkin Skin
+  id Author
+  CGameCtnBlockSkin Skin
+
 if ItemType != EItemType::Ornament
- int SlotCost
+  int SlotCost
+else if ItemType == EItemType::Character
+  bool IsPlayable
+else
+  int UnknownData
+
 if MaterialName == null || MaterialName == ""
- CPlugMaterialUserInst MaterialUserInst
+  CPlugMaterialUserInst MaterialUserInst
+
 if Version >= 1
- int AuthorVersion
+  int AuthorVersion
 ```
 
 ### `return`
@@ -484,11 +388,13 @@ if Version >= 1
 Terminates reading/writing of the current chunk or archive early:
 
 ```
- v5+
-  CGameItemPlacementParam DefaultPlacement (external)
-  return
- vec3[]
+  v5+
+    CGameItemPlacementParam DefaultPlacement (external)
+    return
+  vec3[]
 ```
+
+It can support attribute lists.
 
 ### `throw`
 
@@ -496,19 +402,123 @@ Marks an incomplete, unsupported, or deliberately unimplemented section. Encount
 
 ```
 throw
-throw NotSupportedException("SOldIgs count > 0")
+throw (type: NotSupportedException)
 ```
 
-`throw` with no type or message uses a default `NotSupportedException`.
+`throw` supports attribute lists.
 
-### `base`
+### `skip`
 
-Inside a chunk that has a `(base: 0xHHH)` attribute, `base` calls the parent chunk's read/write logic. It must appear at the correct indentation level within the chunk body:
+Skips a number of bytes in the binary stream without reading them into a named field. The byte count is a free-form expression:
 
 ```
-0x028 (base: 0x027) [TMU, TMF, MP3, TMT, MP4, TM2020] // old realtime thumbnail + comments
- base
- string Comments
+skip N
+skip CountField // comment
+```
+
+`skip` supports attribute lists.
+
+### `assert`
+
+Asserts that a condition holds during parsing. If the condition is false, an exception is raised:
+
+```
+assert condition
+assert condition (type: InvalidDataException)
+```
+
+The condition is a free-form expression, identical in form to an `if` condition. `assert` supports attribute lists.
+
+Examples:
+```
+assert Version <= 5
+assert Signature == 0xDEADBEEF
+assert Count >= 0 (type: CorruptedDataException)
+```
+
+### `block` Statement
+
+Groups a set of fields under a customizable logic block. Unlike `if`, a `block` takes an attribute list rather than a condition:
+
+```
+block (flag, key: value, ...) // comment
+  field...
+  field...
+```
+
+The meaning of the attributes is defined by the block's implementation — they describe the kind of blocking logic to apply (e.g., a named scope, a custom read/write strategy, metadata for code generation). No attribute list is valid.
+
+Example:
+```
+block (name: Collision)
+  vec3 Position
+  float Radius
+
+block (name: Visual, optional)
+  CPlugBitmap Texture
+  vec4 Color
+```
+
+### `loop` Statement
+
+Repeats a field block a fixed number of times. The count is either a literal integer or the name of a previously-read integer field:
+
+```
+loop N // comment
+  field...
+  field...
+```
+
+`loop` does not support attribute lists.
+
+Examples:
+```
+loop 4
+  float Value
+
+int Count
+loop Count
+  string Name
+  int Flags
+  bool IsEnabled
+```
+
+### `switch` Statement
+
+Dispatches to one of several field blocks based on the value of an expression:
+
+```
+switch expression // comment
+  case value
+    field...
+  case value
+    field...
+  default
+    field...
+```
+
+- The `switch` expression is a free-form expression, identical in form to an `if` condition.
+- Each `case` value is a free-form expression.
+- `default` is optional and matches when no `case` value matches.
+- Cases do not fall through; each block is independent.
+- `switch` does not support attribute lists.
+
+Examples:
+```
+switch ItemType
+  case EItemType::Ornament
+    int SlotCost
+  case EItemType::Character
+    bool IsPlayable
+  default
+    int UnknownData
+
+switch Version
+  case 0
+    string LegacyName
+  case 1
+    id Name
+    int Flags
 ```
 
 ---
@@ -519,130 +529,170 @@ Enums are declared at the file root level (no indentation):
 
 ```
 enum EnumName [// optional comment]
- ValueName1
- ValueName2
- ValueName3 = 18   // explicit integer value
+  ValueName1
+  ValueName2
+  ValueName3 = 18   // explicit integer value
 ```
 
-- Enum names conventionally start with `E` (e.g., `EAxis`, `EItemType`) or use a descriptive name.
-- Values are listed one per line, indented by one space.
+- Enum names do not support spaces.
+- Values are listed one per line, indented by two spaces.
 - An explicit value `= N` may be assigned to any member; subsequent members auto-increment unless also given explicit values.
 - Inline comments on values are supported.
 
 Examples:
 ```
 enum EAxis
- X
- Y
- Z
+  X
+  Y
+  Z
 
 enum AnimEase
- Constant
- Linear
- QuadIn
- QuadOut
- ...
- BounceOut
- BounceInOut
+  Constant
+  Linear
+  QuadIn
+  QuadOut
+  ...
+  BounceOut
+  BounceInOut
 
 enum ELayerType
- Geometry
- SubdivideSmooth
- Translation
- ...
- Light = 18
+  Geometry
+  SubdivideSmooth
+  Translation
+  ...
+  Light = 18
 
 enum MapKind // The map's intended use.
- EndMarker
- Campaign
- Puzzle
- ...
+  EndMarker
+  Campaign
+  Puzzle
+  ...
 ```
 
 ---
 
-## 12. Archive Declarations
+## 12. Flags Declarations
+
+Flags declarations describe how the bits of an integer field are partitioned into named members. They are declared at the file root level:
+
+```
+flags FlagsName // optional comment
+  MemberName[bit_range]
+  MemberName[bit_range] // optional comment
+```
+
+Each member occupies a contiguous range of bits within the parent integer, specified after the name:
+
+| Bit range syntax | Meaning |
+|---|---|
+| `[N]` | Single bit at position `N`. The member is a boolean. |
+| `[N..M]` | Bits from position `N` to `M` (inclusive). The member is an integer of `M - N + 1` bits. |
+
+Bit positions are zero-indexed from the least significant bit.
+
+A flags type is referenced the same way as an enum cast — by annotating an integer field with the flags name in angle brackets:
+
+```
+int<MyFlags> Flags
+uint<MyFlags> Flags
+```
+
+Examples:
+```
+flags EBlockFlags
+  HasSkin[15]          // bit 15: skin present
+  HasAuthor[16]        // bit 16: author present
+  IsGhost[17]          // bit 17
+  WaypointKind[18..19] // bits 18–19: 2-bit integer
+  Variant[20..23]      // bits 20–23: 4-bit integer
+
+flags EItemFlags
+  IsVisible[0]
+  IsCollidable[1]
+  PhysicsType[2..5]
+```
+
+---
+
+## 13. Archive Declarations
 
 Archives are inline, value-semantic serialization structures (similar to structs). They are declared at the file root level:
 
 ```
 archive ArchiveName
- field declarations...
+  field declarations...
 ```
 
-### Archive Inheritance
+### Archive Attributes
 
-An archive may inherit from another archive using `(inherits: BaseName)`. The child body must call `base` to serialize inherited fields:
+An archive declaration may include an attribute list in parentheses after the name, using the same flag / key–value syntax as class and chunk attributes:
+
+```
+archive ArchiveName (flag, key: value, ...)
+```
+
+Keys and values can contain spaces.
+
+#### Examples
+
+Flag Attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `contextual` | The archive requires access to the enclosing class node during serialization. |
+
+Key–Value Attributes:
+
+| Attribute | Value | Meaning |
+|---|---|---|
+| `inherits` | `BaseName` | This archive extends `BaseName`. The child body must call `base` to serialize inherited fields. `BaseName` may be another archive or an interface (e.g., `IKey`). |
 
 ```
 archive DerivedArchive (inherits: BaseArchive)
- base
- int AdditionalField
-```
+  base
+  int AdditionalField
 
-### Contextual Archives
-
-The `(contextual)` modifier indicates the archive requires access to the enclosing class node during serialization (used when the archive's behavior depends on external state):
-
-```
 archive Layer (contextual)
- int Ver
- bool CrystalEnabled
- id LayerId
+  int Ver
+  bool CrystalEnabled
+  id LayerId
 
 archive GeometryLayer (inherits: Layer, contextual)
- base
- int GeometryVersion
- Crystal Crystal
-```
+  base
+  int GeometryVersion
+  Crystal Crystal
 
-Archives that are both inherited and contextual combine both attributes:
-```
-archive ModifierLayer (inherits: Layer, contextual)
-```
-
-### IKey Interface Inheritance
-
-Some archives inherit from `IKey`, marking them as keyframe types for use in animation lists:
-
-```
 archive Key (inherits: IKey)
- timefloat Time
- vec2 Position
- float Rotation
- vec2 Scale
- v1+
-  float Opacity = 1
-
-archive Event (inherits: IKey)
- timefloat Time
- ...
+  timefloat Time
+  vec2 Position
+  float Rotation
+  vec2 Scale
+  v1+
+    float Opacity = 1
 ```
 
-### Anonymous Archive
+### Self Archive
 
-An `archive` with no name and no body acts as a structural anchor for a single-use inline struct:
+An `archive` with no name optionally defines the serialization format for the class itself:
 
 ```
 archive
- id Name
- byte<Direction> Direction
- byte3 Coord
- v0=
-  short Flags
- v1+
-  int Flags
+  id Name
+  byte<Direction> Direction
+  byte3 Coord
+  v0=
+    short Flags
+  v1+
+    int Flags
 ```
-
-This is used when the class itself has an implicit archive format (e.g., `CGameCtnBlock`).
 
 ---
 
-## 13. Assignment and Default Values
+## 14. Assignment and Default Values
 
 ### Constant Field Values
 
-A field declaration may include a default value using `= value`. This is the value written when writing, or the expected/initialized value when reading:
+A field declaration may include a default value using `= value`. The value is a free-form literal expression spanning from `=` to the end of the line, stopping before an attribute list `(...)` or a trailing comment.
 
 ```
 bool IsEnabled = true
@@ -657,13 +707,6 @@ ident MapInfo = empty
 list<Material> Materials = empty
 ```
 
-Special default values:
-- `= empty` — Empty/null value for `ident`, `string`, `list<...>`.
-- `= null` — Explicit null reference.
-- `= true` / `= false` — Boolean literals.
-- `= (x, y, z)` — Tuple for vector types (`int3`, `vec3`, etc.).
-- Float literals may use the `f` suffix: `= 0.5f`.
-
 ### Computed Assignments
 
 An assignment without a type keyword mutates an already-declared variable using an expression:
@@ -673,6 +716,8 @@ Flags = Flags & 0x1FFFF
 Flags = Flags | 0x2000
 MapCoordTarget = MapCoordOrigin
 ```
+
+This operation conventionally does not include the field type.
 
 ### Anonymous Numeric Value Assertion
 
@@ -685,27 +730,22 @@ version = 2
 
 ---
 
-## 14. Comments
+## 15. Comments
 
-ChunkL uses C-style single-line comments only (no block comments):
+ChunkL supports two single-line comment syntaxes (no block comments):
 
 ```
-// This is a full-line comment
-int FieldName // This is an inline trailing comment
+// This is a comment
+# This is also a comment
+int FieldName // inline trailing comment
+int FieldName # inline trailing comment
 ```
 
-Comments may appear:
-- At the top level: `// comment`
-- On chunk header lines: `0x002 // description`
-- On chunk attribute lines: `0x002 (skippable) [TMF] // description`
-- On field lines: `int Flags // bitmask`
-- On enum value lines: ` Ornament // StaticObject`
-- On archive/enum declarations: `archive SurfMaterial // surface material definition`
-- Inside field blocks to annotate computed-assignment lines: `// Flags = Flags | 0x8000 (if Bucr3IsR)`
+Comments may appear anywhere a trailing comment is valid: after any declaration, field, chunk header, enum value, or on a line by itself.
 
 ---
 
-## 15. Full File Example
+## 16. Full File Example
 
 The following illustrates a typical `.chunkl` file combining most language features:
 
@@ -713,42 +753,42 @@ The following illustrates a typical `.chunkl` file combining most language featu
 CGameCtnBlock 0x03057000 // Block placed on a map.
 
 0x002 [TM10]
- ident BlockModel
- byte<Direction> Direction // Facing direction of the block.
- byte3 Coord              // Position in block coordinates.
- int Flags
+  ident BlockModel
+  byte<Direction> Direction // Facing direction of the block.
+  byte3 Coord              // Position in block coordinates.
+  int Flags
 
 archive
- id Name
- byte<Direction> Direction
- byte3 Coord
- v0=
-  short Flags
- v1+
-  int Flags
- if (Flags & (1 << 15)) != 0
-  id Author
-  CGameCtnBlockSkin Skin
- v2+
-  if (Flags & (1 << 19)) != 0
-   CPlugCharPhySpecialProperty PhyCharSpecialProperty
-  if (Flags & (1 << 20)) != 0
-   CGameWaypointSpecialProperty WaypointSpecialProperty
-  if (Flags & (1 << 17)) != 0
-   id DecalId
-   int DecalIntensity = 1
-   int DecalVariant = -1
+  id Name
+  byte<Direction> Direction
+  byte3 Coord
+  v0=
+    short Flags
+  v1+
+    int Flags
+  if (Flags & (1 << 15)) != 0
+    id Author
+    CGameCtnBlockSkin Skin
+  v2+
+    if (Flags & (1 << 19)) != 0
+      CPlugCharPhySpecialProperty PhyCharSpecialProperty
+    if (Flags & (1 << 20)) != 0
+      CGameWaypointSpecialProperty WaypointSpecialProperty
+    if (Flags & (1 << 17)) != 0
+      id DecalId
+      int DecalIntensity = 1
+      int DecalVariant = -1
 
 archive SSquareCardEventIds
- int
- int
- ident[]
+  int
+  int
+  ident[]
 
 enum Direction
- North
- East
- South
- West
+  North
+  East
+  South
+  West
 ```
 
 Another example showing version blocks, enums, and list fields:
@@ -757,19 +797,19 @@ Another example showing version blocks, enums, and list fields:
 CGameCtnMediaClip 0x03079000
 
 0x00D [MP4.v0, TM2020.v1] // MP tracks
- version
- list<CGameCtnMediaTrack>_deprec Tracks
- string Name
- bool StopWhenLeave
- bool
- bool StopWhenRespawn
- string
- float
- int LocalPlayerClipEntIndex // = -1
+  version
+  list<CGameCtnMediaTrack>_deprec Tracks
+  string Name
+  bool StopWhenLeave
+  bool
+  bool StopWhenRespawn
+  string
+  float
+  int LocalPlayerClipEntIndex // = -1
 
 0x00E (skippable) [TM2020]
- version
- int
+  version
+  int
 ```
 
 Another example showing archive inheritance and contextual archives:
@@ -779,170 +819,54 @@ CPlugCrystal 0x09003000
 - inherits: CPlugTreeGenerator
 
 0x003 [MP4.v2, TM2020.v2] // materials
- version
- list<Material> Materials = empty
+  version
+  list<Material> Materials = empty
 
 enum ELayerType
- Geometry
- SubdivideSmooth
- Translation
- Rotation
- Scale
- Mirror
- Light = 18
+  Geometry
+  SubdivideSmooth
+  Translation
+  Rotation
+  Scale
+  Mirror
+  Light = 18
 
 enum EAxis
- X
- Y
- Z
+  X
+  Y
+  Z
 
 archive Material
- string MaterialName
- if MaterialName == null || MaterialName == ""
-  CPlugMaterialUserInst MaterialUserInst
+  string MaterialName
+  if MaterialName == null || MaterialName == ""
+    CPlugMaterialUserInst MaterialUserInst
 
 archive Layer (contextual)
- int Ver
- bool CrystalEnabled
- id LayerId
- string LayerName
- if Ver >= 1
-  bool IsEnabled = true
+  int Ver
+  bool CrystalEnabled
+  id LayerId
+  string LayerName
+  if Ver >= 1
+    bool IsEnabled = true
 
 archive GeometryLayer (inherits: Layer, contextual)
- base
- int GeometryVersion
- Crystal Crystal
- int[] U02
- if GeometryVersion >= 1
-  bool IsVisible = true
-  bool Collidable = true
+  base
+  int GeometryVersion
+  Crystal Crystal
+  int[] U02
+  if GeometryVersion >= 1
+    bool IsVisible = true
+    bool Collidable = true
 
 archive TranslationLayer (inherits: ModifierLayer, contextual)
- base
- int TranslationVersion
- vec3 Translation
+  base
+  int TranslationVersion
+  vec3 Translation
 
 archive MirrorLayer (inherits: ModifierLayer, contextual)
- base
- int MirrorVersion
- int<EAxis> Axis
- float Distance
- bool Independently
-```
-
----
-
-## Appendix A: All Primitive Type Aliases
-
-The following table summarises all known type aliases and their canonical forms:
-
-| Alias(es) | Canonical C# type | Notes |
-|---|---|---|
-| `bool` | `bool` | 4-byte boolean |
-| `boolbyte`, `booltext` | `bool` | Single-byte or text boolean |
-| `byte`, `uint8` | `byte` | |
-| `sbyte`, `int8` | `sbyte` | |
-| `short`, `int16` | `short` | |
-| `ushort`, `uint16` | `ushort` | |
-| `int`, `int32` | `int` | |
-| `uint`, `uint32` | `uint` | |
-| `long`, `int64` | `long` | |
-| `ulong`, `uint64` | `ulong` | |
-| `float` | `float` | |
-| `int128` | `Int128` | |
-| `uint128` | `UInt128` | |
-| `uint256` | `UInt256` | |
-| `optimizedint` | `int` | Compact encoding |
-| `datauint` | `uint` | Raw as uint |
-| `dataint` | `int` | Raw as int |
-| `dataulong` | `ulong` | Raw as ulong |
-| `datalong` | `long` | Raw as long |
-| `string` | `string` | Length-prefixed |
-| `id`, `lookbackstring` | `string` | Lookback deduplicated |
-| `ident`, `meta` | `Ident` | 3-part identity |
-| `packdesc`, `fileref` | `PackDesc` | File reference |
-| `vec2` | `Vec2` | |
-| `vec3`, `vec3_6` | `Vec3` | `vec3_6` is 6-byte compressed |
-| `vec4` | `Vec4` | |
-| `int2` | `Int2` | |
-| `int3` | `Int3` | |
-| `int4` | `Int4` | |
-| `byte3` | `Byte3` | |
-| `quat` | `Quat` | |
-| `iso4` | `Iso4` | 4×3 transform |
-| `mat3` | `Mat3` | |
-| `mat4` | `Mat4` | |
-| `box`, `boxaligned` | `BoxAligned` | |
-| `boxint3` | `BoxInt3` | |
-| `rect` | `Rect` | |
-| `transquat` | `TransQuat` | |
-| `timeint`, `timeint32` | `TimeInt32` | ms as int |
-| `timefloat`, `timesingle` | `TimeSingle` | s as float |
-| `timeofday` | `TimeSpan` | Fraction of day |
-| `filetime`, `systemtime` | `DateTime` | Windows timestamp |
-| `unixtime` | `DateTimeOffset` | Unix timestamp |
-| `data` | `byte[]` | Length-prefixed raw bytes |
-| `data[N]` | `byte[]` | Fixed-length raw bytes |
-| `CMwNod`, `node` | `CMwNod` | Generic node reference |
-
----
-
-## Appendix B: Grammar Summary (EBNF)
-
-```ebnf
-file           = classHeader classModifier* chunkDef* (archiveDef | enumDef)* ;
-
-classHeader    = identifier hexClassId comment? newline ;
-hexClassId     = "0x" hexDigit{8} ;
-classModifier  = "- inherits:" identifier newline
-               | "- abstract" newline ;
-
-chunkDef       = chunkHeader body? ;
-chunkHeader    = hexOffset chunkAttrs? gameList? comment? newline ;
-hexOffset      = "0x" hexDigit{3,8} ;
-chunkAttrs     = "(" chunkAttr ("," chunkAttr)* ")" ;
-chunkAttr      = "skippable" | "ignore" | "header" | "demonstration"
-               | "header, struct:" identifier
-               | "base:" hexOffset ;
-gameList       = "[" gameId ("," gameId)* "]" ;
-gameId         = identifier ("." "v" integer)? ;
-
-body           = (indent member newline)+ ;
-member         = versionBlock | ifBlock | fieldDecl | assignment | "return" | throwStmt | "base" ;
-
-versionBlock   = "v" integer ("+" | "-" | "=") body ;
-ifBlock        = "if" condition body ;
-
-fieldDecl      = typeName identifier? fieldMod? defaultValue? comment?
-               | "version" defaultValue?
-               | "versionb" defaultValue? ;
-fieldMod       = "(" "external" ")"
-               | "(" "hex" ")"
-               | "(" "version:" versionExpr ")" ;
-defaultValue   = "=" literal | "=" identifier | "=" tupleVal ;
-tupleVal       = "(" literal ("," literal)* ")" ;
-
-typeName       = baseType nullable? array?
-               | "list" "<" baseType ("*")? ">" ("_deprec")? ;
-baseType       = primitiveType | enumTypedType | className ;
-enumTypedType  = ("byte"|"int"|...) "<" qualifiedIdentifier ">" ;
-nullable       = "?" ;
-array          = "[]" ;
-
-throwStmt      = "throw" (identifier "(" string ")")? comment? ;
-assignment     = identifier "=" expression comment? ;
-
-archiveDef     = "archive" identifier archiveProps? newline body? ;
-archiveProps   = "(" "inherits:" identifier ("," archiveProp)* ")"
-               | "(" "contextual" ")" ;
-
-enumDef        = "enum" identifier comment? newline enumBody ;
-enumBody       = (" " identifier ("=" integer)? comment? newline)+ ;
-
-condition      = condExpr (("&&" | "||") condExpr)* ;
-condExpr       = "!" condAtom | condAtom (relOp condAtom)? ;
-condAtom       = identifier | "(" condition ")" | literal | "null" | enumRef ;
-enumRef        = identifier "::" identifier ;
-relOp          = "==" | "!=" | ">" | "<" | ">=" | "<=" ;
+  base
+  int MirrorVersion
+  int<EAxis> Axis
+  float Distance
+  bool Independently
 ```
