@@ -10,7 +10,7 @@ ChunkL (`.chunkl`) is a domain-specific language used in GBX.NET to describe the
 2. [Class Header](#2-class-header)
 3. [Chunk Declarations](#3-chunk-declarations)
 4. [Chunk Attributes](#4-chunk-attributes)
-5. [Game Version Qualifiers](#5-game-version-qualifiers)
+5. [Version Qualifiers](#5-version-qualifiers)
 6. [Field Declarations](#6-field-declarations)
 7. [Casted Fields](#7-casted-fields)
 8. [Type Modifiers](#8-type-modifiers)
