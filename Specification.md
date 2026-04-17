@@ -289,15 +289,6 @@ Nullable element arrays: `[]` after `?` on the element type:
 CMwNod?[] NadeoSkinFids (external)
 ```
 
-### Deprecated Fields
-
-Appending `_deprec` to any type marks the field as deprecated:
-
-```
-CGameCtnBlock[]_deprec Blocks
-int_deprec DeprecNumber
-```
-
 ---
 
 ## 9. Version Blocks
@@ -704,7 +695,7 @@ int3 ClipTriggerSize = (1, 1, 1)
 version = 1
 int = -1
 ident MapInfo = empty
-list<Material> Materials = empty
+Material[] Materials = empty
 ```
 
 ### Computed Assignments
@@ -798,7 +789,7 @@ CGameCtnMediaClip 0x03079000
 
 0x00D [MP4.v0, TM2020.v1] // MP tracks
   version
-  list<CGameCtnMediaTrack>_deprec Tracks
+  CGameCtnMediaTrack[] Tracks (deprec)
   string Name
   bool StopWhenLeave
   bool
@@ -820,7 +811,7 @@ CPlugCrystal 0x09003000
 
 0x003 [MP4.v2, TM2020.v2] // materials
   version
-  list<Material> Materials = empty
+  Material[] Materials = empty
 
 enum ELayerType
   Geometry
