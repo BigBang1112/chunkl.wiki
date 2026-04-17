@@ -1,4 +1,4 @@
-# ChunkL Language Specification
+# ChunkL 2.0 Language Specification
 
 ChunkL (`.chunkl`) is a domain-specific language used in GBX.NET to describe the binary serialization structure of Gbx (GameBox) classes and their chunks. Each `.chunkl` file corresponds to one engine class and declares how its chunks and archive types are read from or written to a Gbx binary stream.
 
