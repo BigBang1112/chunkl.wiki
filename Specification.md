@@ -13,7 +13,7 @@ ChunkL (`.chunkl`) is a domain-specific language used in GBX.NET to describe the
 5. [Game Version Qualifiers](#5-game-version-qualifiers)
 6. [Field Declarations](#6-field-declarations)
 7. [Casted Fields](#7-casted-fields)
-8. [Nullable and Array Types](#8-nullable-and-array-types)
+8. [Type Modifiers](#8-type-modifiers)
 9. [Version Blocks](#9-version-blocks)
 10. [Control Flow](#10-control-flow)
 11. [Enum Declarations](#11-enum-declarations)
@@ -258,7 +258,18 @@ byte<CPlugSurface.MaterialId> SurfacePhysicId
 
 ---
 
-## 8. Nullable and Array Types
+## 8. Type Modifiers
+
+### Chunk-Preference Modifier
+
+Appending `*` directly after a class type name marks the field as preferring chunks over the self-archive when the referenced class defines both. Without `*`, the self-archive is used when available; with `*`, chunks are used instead.
+
+It appears before `?` when combined:
+
+```
+CGameCtnBlock* PlacedBlock
+CGameCtnBlock*? OptionalBlock
+```
 
 ### Nullable Types
 
@@ -300,9 +311,10 @@ A `version` (or `versionb`) field at the start of a chunk or archive body reads 
 Version conditions are written at the field indentation level, followed by a block of fields at one deeper indentation level:
 
 ```
-vN+   → if version >= N  (present in this version and later)
-vN-   → if version <= N  (present in this version and earlier)
-vN=   → if version == N  (present only in this exact version)
+vN+      → if version >= N      (present in this version and later)
+vN-      → if version <= N      (present in this version and earlier)
+vN=      → if version == N      (present only in this exact version)
+vN..M    → if version >= N && version <= M  (present in versions N through M inclusive)
 ```
 
 Example:
@@ -322,6 +334,9 @@ Example:
         bool IsLapRace
         v6+
           int<PlayMode> Mode
+  v3..7
+    bool HasCustomData
+    string CustomDataKey
 ```
 
 Version conditions nest: each block is active when **all** enclosing version conditions are satisfied simultaneously.
