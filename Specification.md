@@ -300,6 +300,23 @@ Nullable element arrays: `[]` after `?` on the element type:
 CMwNod?[] NadeoSkinFids (external)
 ```
 
+Fixed count arrays: placing an integer literal or a previously-read integer field name inside `[...]` declares an array whose element count is not read from the stream:
+
+```
+float[4] Quaternion
+byte[16] Guid
+int[3] Rgb
+vec3[8] BoundingCorners
+int Count
+vec3[Count] Points
+```
+
+Fixed count and nullable elements may be combined:
+```
+int?[4] OptionalValues
+int?[Count] OptionalValues
+```
+
 ---
 
 ## 9. Version Blocks
